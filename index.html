@@ -313,6 +313,21 @@
     position: relative;
     overflow: hidden;
   }
+  
+  #heroCanvas {
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 100%;
+    z-index: 0;
+    pointer-events: none;
+    opacity: 0.6; /* Opacidade bem alta para garantir visibilidade */
+  }
+  
+  body.dark #heroCanvas {
+    opacity: 0.32;
+  }
   .hero-inner {
     max-width: 1100px;
     margin: 0 auto;
@@ -376,7 +391,7 @@
     font-weight: 700;
     letter-spacing: 0.14em;
     text-transform: uppercase;
-    color: var(--blue-600);
+    color: var(--text-secondary);
     margin-bottom: 16px;
   }
   body.dark .hero-tag { color: #4da3ff; }
@@ -1304,6 +1319,30 @@ body.dark #rocketImage {
   }
 
 
+
+  @media (max-width: 860px) {
+    #heroCanvas {
+      width: 100vw !important;
+      height: 100% !important;
+      opacity: 0.45;
+    }
+
+    body.dark #heroCanvas {
+      opacity: 0.26;
+    }
+
+    #hero {
+      min-height: auto;
+      padding-top: 80px;
+      padding-bottom: 80px;
+    }
+
+    .hero-inner {
+      position: relative;
+      z-index: 1;
+    }
+  }
+
 </style>
 
 </head>
@@ -1350,6 +1389,7 @@ body.dark #rocketImage {
 <main>
 <!-- HERO -->
 <section id="hero">
+<canvas id="heroCanvas"></canvas>
 <div class="hero-inner fade-in">
 <div class="hero-content">
 <p class="hero-tag" data-i18n="hero_tag">Engenharia da Computação · Tecnologia · Inovação</p>
@@ -2209,8 +2249,73 @@ function handleCvUpload(event) {
   }
 }
 
-/* ---------- View Counter ---------- */
-var _cachedViews = 0;
+		/* ---------- Hero Background Code Effect (Programming Snippets) ---------- */
+(function() {
+  const canvas = document.getElementById('heroCanvas');
+  if (!canvas) return;
+  const ctx = canvas.getContext('2d');
+
+  let width, height, columns;
+  const fontSize = 14;
+  const snippets = [
+    "for (let i = 0; i < n; i++) {", "def __init__(self, data):", "std::vector<int> v;", "public static void main",
+    "if (err) throw err;", "const { exec } = require", "while (status === 200)", "return { ...state, loading: false }",
+    "SELECT * FROM users WHERE id = 1", "git push origin master", "npm install --save-dev", "docker build -t app .",
+    "pip install -r requirements.txt", "struct Node { int val; }", "void* ptr = malloc(size);", "interface User { id: string }",
+    "async function fetchData() {", "console.log(`Debug: ${res}`)", "margin: 0 auto; display: block;", "const [val, setVal] = useState",
+    "0x4F2A9B1C7E", "background: linear-gradient", "transform: rotate(45deg)", "pnpm add lucide-react", "import { useEffect }",
+    "void process(char* buf)", "if (x > 0 && y < 10)", "try { await op() } catch", "catch (Exception e) { log(e) }",
+    "UPDATE items SET price = 0;", "CREATE INDEX idx_user ON users(id);"
+  ];
+  let drops = [];
+
+  function resize() {
+    const section = document.getElementById('hero');
+    width = canvas.width = section.offsetWidth;
+    height = canvas.height = section.offsetHeight;
+    columns = Math.floor(width / (fontSize * 6)); // Mais espaço para palavras em vez de letras
+    drops = [];
+    for (let i = 0; i < columns; i++) {
+      drops[i] = {
+        y: Math.random() * -50,
+        text: snippets[Math.floor(Math.random() * snippets.length)],
+        speed: 1 + Math.random() * 2
+      };
+    }
+  }
+
+  function draw() {
+    const isDark = document.body.classList.contains('dark');
+    ctx.clearRect(0, 0, width, height);
+
+    ctx.font = `bold ${fontSize}px 'Courier New', monospace`;
+
+    for (let i = 0; i < drops.length; i++) {
+      // Cores com contraste máximo
+      // No modo claro, usamos uma cor quase preta para garantir visibilidade total
+      ctx.fillStyle = isDark ? "rgba(144, 202, 249, 0.7)" : "rgba(5, 15, 30, 0.95)";
+      
+      ctx.fillText(drops[i].text, i * (fontSize * 7), drops[i].y * fontSize);
+
+      drops[i].y += drops[i].speed * 0.1;
+
+      if (drops[i].y * fontSize > height) {
+        drops[i].y = -2;
+        drops[i].text = snippets[Math.floor(Math.random() * snippets.length)];
+        drops[i].speed = 1 + Math.random() * 2;
+      }
+    }
+    requestAnimationFrame(draw);
+  }
+
+  window.addEventListener('resize', resize);
+  resize();
+  draw();
+})();
+
+	/* ---------- View Counter ---------- */
+// Recupera o último valor salvo para evitar que apareça zerado ao carregar
+var _cachedViews = localStorage.getItem('portfolio_views_cache') || 0;
 
 function refreshViewCounter() {
   var el = document.getElementById('viewCount');
@@ -2220,39 +2325,65 @@ function refreshViewCounter() {
 }
 
 (async function() {
-  const SHARED_KEY  = 'portfolio_views_thiago';
-  const VISITOR_KEY = 'portfolio_visited_thiago';
+  const NAMESPACE = 'thiago_sales_terra_portfolio';
+  const KEY = 'page_views';
+  const VISITOR_KEY = 'portfolio_visitor_id_v2'; // Chave alterada para resetar lógica antiga se necessário
 
   function hasVisited() {
-    try { return !!sessionStorage.getItem(VISITOR_KEY); } catch(e) { return false; }
+    // Usamos localStorage para persistência entre sessões e abas
+    try { return !!localStorage.getItem(VISITOR_KEY); } catch(e) { return false; }
   }
   function markVisited() {
-    try { sessionStorage.setItem(VISITOR_KEY, '1'); } catch(e) {}
+    try { localStorage.setItem(VISITOR_KEY, '1'); } catch(e) {}
+  }
+
+  // Atualiza a interface imediatamente com o valor em cache
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', refreshViewCounter);
+  } else {
+    refreshViewCounter();
   }
 
   try {
-    var result = null;
-    try { result = await window.storage.get(SHARED_KEY, true); } catch(e) {}
-    var views = result ? parseInt(result.value, 10) || 0 : 0;
+    let isNewVisit = !hasVisited();
+    // Adicionamos um timestamp para evitar que o navegador use uma resposta em cache
+    let url = `https://api.counterapi.dev/v1/${NAMESPACE}/${KEY}${isNewVisit ? '/up' : ''}?t=${Date.now()}`;
 
-    if (!hasVisited()) {
-      views += 1;
-      await window.storage.set(SHARED_KEY, String(views), true);
-      markVisited();
-    }
-
-    _cachedViews = views;
-
-    if (document.readyState === 'loading') {
-      document.addEventListener('DOMContentLoaded', refreshViewCounter);
-    } else {
+    const response = await fetch(url, { cache: "no-store" });
+    if (!response.ok) throw new Error('Falha na API');
+    
+    const data = await response.json();
+    
+    if (data && typeof data.count !== 'undefined') {
+      _cachedViews = data.count;
+      // Salva no cache local apenas para uso imediato no próximo carregamento
+      localStorage.setItem('portfolio_views_cache', _cachedViews);
+      
+      // Se a chamada de incremento foi bem sucedida, marca como visitado
+      if (isNewVisit) markVisited();
+      
       refreshViewCounter();
     }
   } catch(e) {
+    console.error('Erro ao carregar contador:', e);
+    // Em caso de erro, a interface permanece com o valor do cache
     refreshViewCounter();
   }
 })();
 
 </script>
+
+window.addEventListener('resize', () => {
+  heroCanvas.width = window.innerWidth;
+  heroCanvas.height = heroCanvas.offsetHeight;
+});
+
+window.addEventListener('orientationchange', () => {
+  setTimeout(() => {
+    heroCanvas.width = window.innerWidth;
+    heroCanvas.height = heroCanvas.offsetHeight;
+  }, 300);
+});
+
 </body>
 </html>
